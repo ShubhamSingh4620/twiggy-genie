@@ -50,7 +50,7 @@ export function search(u: User, f: any) {
     .map(r => {
       const matches = D.filter(d => d.restaurant_id === r.id && !blockReason(u, d)).map(d => dishView(u, d))
         .filter(d => (!f.veg_only || d.veg_type === "veg") && d.price <= (f.max_price ?? Infinity) && d.eta_minutes <= (f.max_eta_minutes ?? Infinity)
-          && d.spice_level >= (f.min_spice ?? 1) && d.spice_level <= (f.max_spice ?? 5) && (!f.query || d.name.toLowerCase().includes(f.query.toLowerCase())))
+          && d.spice_level >= (f.min_spice ?? 1) && d.spice_level <= (f.max_spice ?? 5) && (!f.query || (d.name + " " + r.name).toLowerCase().includes(f.query.toLowerCase())))
         .sort((a, b) => b.rating - a.rating);
       return { ...view(u, r), dishes: matches.slice(0, 3) };
     }).filter(r => r.dishes.length).sort((a, b) => b.rating - a.rating);

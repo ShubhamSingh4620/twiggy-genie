@@ -64,11 +64,16 @@ export async function chat(u: User, text: string, emit: (e: any) => void) {
     return say(r.isError ? r.content[0].text : `Order ${o.order_id} placed. Total ₹${o.total}, about ${o.eta_minutes} minutes.`);
   }
   s.pending = undefined; s.secondYes = false;
+    // Obviously vague requests: ask in code instead of relying on the model.
+  if (/^((i want|get me|order) )?(something|anything)( nice| good| tasty)?[.! ]*$/i.test(text.trim())) {
+    s.history.push({ role: "user", content: text });
+    return say("Happy to help. What are you in the mood for: a cuisine or dish, and any budget?");
+  }
 
   const tools = (await mcp.listTools()).tools.filter(t => t.name !== "place_order")
     .map(t => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
   const system = `You are Genie, the Twiggy food ordering agent. User: diet ${u.diet}, allergies ${u.allergens.join(", ") || "none"}, city ${u.city}, budget ₹${u.budget}.
-- If the request is vague (no food, cuisine or constraint), or refers to something not in the chat or cart ("make it two" with an empty cart), ask exactly ONE short question.
+- If the request names no food, cuisine, taste, price or time limit (e.g. "something nice", "anything", "I'm hungry"), do NOT call any tool: ask exactly ONE short question ending with "?". Do the same if it refers to something not in the chat or cart.
 - Otherwise act: search, pick the best safe dish within the stated limits, add it, then call preview_order. A stated price limit applies to the whole total.
 - If the exact item is unsafe or unavailable, say why and suggest a safe alternative without adding it.
 - add_to_cart quantity is the new total quantity. To swap a dish, set the old one to 0.
