@@ -5,6 +5,7 @@ import { z } from "zod";
 import { init, q } from "./db";
 import { loadCatalog } from "./commerce";
 import { buildMcp } from "./mcp";
+import { api } from "./api";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const hashPw = (pw: string, salt = randomBytes(16).toString("hex")) => `${salt}:${scryptSync(pw, salt, 32).toString("hex")}`;
@@ -42,7 +43,10 @@ app.post("/api/login", async (req, res) => {
 app.post("/api/eval/token", async (req, res) => {
   res.json(await issueToken(await createUser(Profile.parse(req.body), `eval-${randomUUID()}@test.local`, "-")));
 });
+
 app.get("/health", (_req, res) => void res.send("ok"));
+app.use(express.static("public"));
+
 app.all("/mcp", async (req, res) => {
   const token = req.headers.authorization?.replace(/^Bearer /i, "") ?? "";
   const [u] = await q("select u.* from users u join tokens t on t.user_id=u.id where t.hash=$1", [sha(token)]);
@@ -54,6 +58,7 @@ app.all("/mcp", async (req, res) => {
   await server.connect(transport);
   await transport.handleRequest(req, res, req.body);
 });
+app.use("/api", api);
 app.use((e: any, _req: any, res: any, _next: any) => res.status(400).json({ error: e.message }));
 
 await init();

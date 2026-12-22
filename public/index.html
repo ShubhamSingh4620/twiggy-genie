@@ -1,0 +1,46 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Twiggy Genie</title>
+<style>
+body{font-family:system-ui;max-width:900px;margin:auto;padding:12px}input,select,button{padding:8px;margin:3px;font:inherit}
+#app{display:none;gap:12px;flex-wrap:wrap}#left{flex:2;min-width:280px}aside{flex:1;min-width:200px;border:1px solid #ccc;padding:8px;border-radius:8px}
+#log{height:65vh;overflow:auto}#log p{white-space:pre-wrap;padding:8px;border-radius:8px;background:#8882}#log p.me{background:#f802}#log p.tool{font:12px monospace;background:none;margin:2px;overflow-wrap:anywhere}
+</style>
+<h2>Twiggy Genie</h2>
+<form id="auth">
+<input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password (8+ characters)" minlength="8" required><br>
+Sign up only:<br>
+<select name="diet"><option>veg</option><option>nonveg</option><option>jain</option><option>eggetarian</option></select>
+<select name="city"><option>Bengaluru</option><option>Mumbai</option><option>Delhi</option><option>Hyderabad</option><option>Chennai</option><option>Pune</option></select>
+<input name="address" placeholder="Address"><input name="allergens" placeholder="Allergens, e.g. peanut, dairy"><input name="budget" type="number" value="500" min="1"><br>
+<button value="login">Log in</button><button value="signup">Sign up</button> <span id="err"></span>
+</form>
+<div id="app"><div id="left"><div id="log"></div><form id="send"><input id="msg" style="width:70%" placeholder="Something spicy under ₹300" required><button>Send</button></form></div>
+<aside><b>Cart</b><div id="cart"></div><b>Order</b><div id="order">None yet</div></aside></div>
+<script>
+const $=id=>document.getElementById(id);let token,orderId;
+const api=(path,body)=>fetch(path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:body&&JSON.stringify(body)});
+function add(text,cls){const p=document.createElement("p");p.textContent=text;p.className=cls||"";$("log").append(p);$("log").scrollTop=1e9}
+async function refresh(){
+  const c=await(await api("/api/cart")).json();
+  $("cart").innerText=c.items.length?c.items.map(i=>i.qty+" × "+i.name+" ₹"+i.price*i.qty).join("\n")+"\nTotal ₹"+c.total:"Empty";
+  if(orderId){const o=await(await api("/api/orders/"+orderId)).json();$("order").textContent=o.order_id+": "+o.status}
+}
+$("auth").onsubmit=async e=>{
+  e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+  d.budget=Number(d.budget);d.allergens=d.allergens.split(",").map(s=>s.trim()).filter(Boolean);
+  const r=await api("/api/"+e.submitter.value,d),j=await r.json();
+  if(!r.ok){$("err").textContent="Could not continue. Check your details (the email may already be registered).";return}
+  token=j.token;$("auth").style.display="none";$("app").style.display="flex";refresh();setInterval(refresh,5000);
+};
+$("send").onsubmit=async e=>{
+  e.preventDefault();const message=$("msg").value,btn=e.target.querySelector("button");$("msg").value="";btn.disabled=true;add(message,"me");
+  const reader=(await api("/api/chat",{message})).body.pipeThrough(new TextDecoderStream()).getReader();let buf="";
+  for(;;){
+    const{value,done}=await reader.read();if(done)break;buf+=value;const lines=buf.split("\n");buf=lines.pop();
+    for(const line of lines){const ev=JSON.parse(line);
+      if(ev.type==="text"){add(ev.text);const m=ev.text.match(/O-[0-9a-f]{8}/);if(m)orderId=m[0]}
+      if(ev.type==="tool")add((ev.ok?"✓ ":"✗ ")+ev.name+" "+JSON.stringify(ev.args)+(ev.ok?"":" "+ev.result),"tool")}
+    refresh();
+  }
+  btn.disabled=false;
+};
+</script>
