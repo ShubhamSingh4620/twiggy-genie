@@ -9,18 +9,28 @@ type Session = { history: any[]; pending?: any; secondYes?: boolean };
 const sessions = new Map<number, Session>(); // chat memory, lost on restart
 const YES = /^(yes|yes please|yeah|yep|confirm|place (the )?order|yes,? place (it|the order)|haan)[.! ]*$/i;
 
+const GEMINI = BASE.includes("googleapis");
+// Try the chosen model first, then backups if it is busy, slow or unavailable.
+const MODELS = GEMINI ? [...new Set([MODEL, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"])] : [MODEL];
+
 async function llm(messages: any[], tools: any[]): Promise<any> {
-  for (let attempt = 0; ; attempt++) {
-    const r = await fetch(`${BASE}/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.LLM_API_KEY}` },
-      body: JSON.stringify({ model: MODEL, messages, tools }),
-      signal: AbortSignal.timeout(30000)
-    });
-    if (r.ok) return r.json();
-    if (attempt === 3 || (r.status !== 429 && r.status < 500)) throw new Error(`LLM ${r.status}: ${(await r.text()).slice(0, 200)}`);
-    await new Promise(ok => setTimeout(ok, 5000 * (attempt + 1)));
+  let error = "";
+  for (const model of MODELS) {
+    try {
+      const r = await fetch(`${BASE}/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.LLM_API_KEY}` },
+        body: JSON.stringify({ model, messages, tools, ...(GEMINI && { reasoning_effort: "low" }) }),
+        signal: AbortSignal.timeout(30000)
+      });
+      if (r.ok) return r.json();
+      error = `${model}: ${r.status} ${(await r.text()).slice(0, 200)}`;
+    } catch (e: any) {
+      error = `${model}: ${e.message}`;
+    }
+    console.error("LLM failed:", error); // visible in the Render logs
   }
+  throw new Error("All models failed. Last error: " + error);
 }
 
 const card = (p: any) => "Cart preview:\n" + p.items.map((i: any) => `• ${i.qty} × ${i.name}: ₹${i.price * i.qty}`).join("\n") +
