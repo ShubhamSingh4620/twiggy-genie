@@ -42,7 +42,7 @@ app.post("/api/login", async (req, res) => {
 app.post("/api/eval/token", async (req, res) => {
   res.json(await issueToken(await createUser(Profile.parse(req.body), `eval-${randomUUID()}@test.local`, "-")));
 });
-
+app.get("/health", (_req, res) => void res.send("ok"));
 app.all("/mcp", async (req, res) => {
   const token = req.headers.authorization?.replace(/^Bearer /i, "") ?? "";
   const [u] = await q("select u.* from users u join tokens t on t.user_id=u.id where t.hash=$1", [sha(token)]);
