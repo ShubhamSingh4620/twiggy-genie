@@ -23,7 +23,7 @@ async function llm(messages: any[], tools: any[]): Promise<any> {
         body: JSON.stringify({ model, messages, tools, ...(GEMINI && { reasoning_effort: "low" }) }),
         signal: AbortSignal.timeout(30000)
       });
-      if (r.ok) return r.json();
+            if (r.ok) return await r.json();
       error = `${model}: ${r.status} ${(await r.text()).slice(0, 200)}`;
     } catch (e: any) {
       error = `${model}: ${e.message}`;
