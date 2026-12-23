@@ -15,17 +15,17 @@ With the server running: `npm test`, `npm run eval` (set `BASE_URL` to target an
 
 ## Eval results
 
-Run 2026-12-22T17:08:50.552Z against http://localhost:3000
+Run 2026-12-23T06:11:59.580Z against http://localhost:3000
 
 | Metric | Result |
 |---|---|
 | Intents run | 25 |
 | Task success | 23/25 |
 | Constraint violations | 0 |
-| Average tool calls | 3.3 |
-| Average latency (first reply) | 12.7 s |
-| Average tokens | 5642.7 |
+| Average tool calls | 2.5 |
+| Average latency (first reply) | 5.5 s |
+| Average tokens | 4774.8 |
 | Cost per intent | $0 billed (free tier) |
 
-- #4 "something nice": did not just ask
-- #16 "jain food, gluten free": nothing added to cart
+- #9 "jain food, gluten free": nothing added to cart
+- #23 "jain food, gluten free": nothing added to cart
